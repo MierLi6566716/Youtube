@@ -1,0 +1,41 @@
+# Large files and outputs
+uploads/
+outputs/
+temp_subtitles/
+*.mp4
+*.mp3
+*.wav
+*.avi
+*.mov
+*.mkv
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.Python
+*.so
+
+# Environment variables
+.env
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# Secrets
+client_secrets.json
+token.json
+
+# Vercel
+.vercel
+1.json
+client_secrets.json
