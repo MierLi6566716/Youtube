@@ -12,12 +12,6 @@ import requests
 from dotenv import load_dotenv
 from PIL import Image
 
-# Optional (only used if you call whisper functions)
-try:
-    from faster_whisper import WhisperModel
-except Exception:
-    WhisperModel = None
-
 # Optional (only used if you call YouTube functions)
 try:
     from googleapiclient.discovery import build
@@ -39,8 +33,8 @@ ELEVENLABS_MODEL_ID = os.environ.get("ELEVENLABS_MODEL_ID", "eleven_multilingual
 
 # YouTube
 SCOPES = ["https://www.googleapis.com/auth/youtube.upload"]
-CLIENT_SECRETS_FILE = os.environ.get("YOUTUBE_CLIENT_SECRETS", "client_secrets.json")
-TOKEN_FILE = os.environ.get("YOUTUBE_TOKEN_FILE", "token.json")
+CLIENT_SECRETS_FILE = os.environ.get("YOUTUBE_CLIENT_SECRETS_FILE", "client_secrets.json")
+TOKEN_FILE = os.environ.get("YOUTUBE_TOKEN_FILE_PATH", "token.json")
 
 
 # =========================
@@ -283,62 +277,6 @@ def create_srt_from_text(
 
 
 # =========================
-# Whisper lyric extraction (optional)
-# =========================
-def extract_lyrics_from_audio(audio_path: Path) -> List[str]:
-    if WhisperModel is None:
-        raise RuntimeError("faster-whisper not installed. Run: pip install faster-whisper")
-
-    model = WhisperModel("small", device="auto", compute_type="int8")
-    segments, _ = model.transcribe(str(audio_path), vad_filter=True, language="zh")
-
-    lyrics: List[str] = []
-    for seg in segments:
-        text = (seg.text or "").strip()
-        if not text:
-            continue
-        lines = re.split(r"[。！？\n]", text)
-        for line in lines:
-            line = line.strip()
-            if line:
-                lyrics.append(line)
-    return lyrics
-
-
-def extract_lyrics_with_timestamps(audio_path: Path) -> List[Tuple[float, float, str]]:
-    if WhisperModel is None:
-        raise RuntimeError("faster-whisper not installed. Run: pip install faster-whisper")
-
-    model = WhisperModel("small", device="auto", compute_type="int8")
-    segments, _ = model.transcribe(
-        str(audio_path),
-        vad_filter=True,
-        language="zh",
-        word_timestamps=False,
-    )
-
-    out: List[Tuple[float, float, str]] = []
-    for seg in segments:
-        text = (seg.text or "").strip()
-        if not text:
-            continue
-        lines = [x.strip() for x in re.split(r"[。！？\n]", text) if x.strip()]
-        if not lines:
-            continue
-
-        dur = float(seg.end - seg.start)
-        if len(lines) == 1:
-            out.append((float(seg.start), float(seg.end), lines[0]))
-        else:
-            per = dur / len(lines)
-            for i, line in enumerate(lines):
-                st = float(seg.start + i * per)
-                en = float(seg.start + (i + 1) * per)
-                out.append((st, en, line))
-    return out
-
-
-# =========================
 # Thumbnail title (optional)
 # =========================
 def get_chinese_font_path() -> str:
@@ -453,7 +391,7 @@ def build_intro_slideshow_then_video(
     width: int = 1280,
     height: int = 720,
     out_fps: int = 30,
-    font_name: Optional[str] = None,  # leave None to avoid font issues; libass will default
+    font_name: Optional[str] = None,
 ):
     """
     Structure:
@@ -605,13 +543,31 @@ def _get_youtube_client():
         raise RuntimeError("YouTube libraries not installed. Install google-api-python-client google-auth-oauthlib")
 
     creds = None
-    if Path(TOKEN_FILE).exists():
+    
+    # Try to load token from environment variable first
+    token_json = os.environ.get("YOUTUBE_TOKEN_FILE")
+    if token_json:
+        try:
+            creds = Credentials.from_authorized_user_info(json.loads(token_json), SCOPES)
+        except:
+            pass
+    elif Path(TOKEN_FILE).exists():
         creds = Credentials.from_authorized_user_file(TOKEN_FILE, SCOPES)
 
     if not creds or not creds.valid:
-        flow = InstalledAppFlow.from_client_secrets_file(CLIENT_SECRETS_FILE, SCOPES)
+        # Try to load client secrets from environment variable
+        client_secrets_json = os.environ.get("YOUTUBE_CLIENT_SECRETS")
+        if client_secrets_json:
+            client_config = json.loads(client_secrets_json)
+            flow = InstalledAppFlow.from_client_config(client_config, SCOPES)
+        else:
+            flow = InstalledAppFlow.from_client_secrets_file(CLIENT_SECRETS_FILE, SCOPES)
+        
         creds = flow.run_local_server(port=0)
-        Path(TOKEN_FILE).write_text(creds.to_json(), encoding="utf-8")
+        
+        # Save token as environment variable instruction
+        print("⚠️ Add this to Render environment variables:")
+        print(f"YOUTUBE_TOKEN_FILE={creds.to_json()}")
 
     return build("youtube", "v3", credentials=creds)
 
