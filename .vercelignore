@@ -1,0 +1,42 @@
+# Exclude large files and directories
+uploads/
+outputs/
+temp_subtitles/
+*.mp4
+*.mp3
+*.wav
+*.avi
+*.mov
+*.mkv
+*.jpg
+*.jpeg
+*.png
+*.gif
+*.srt
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.Python
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Git
+.git/
+.gitignore
+
+# Other
+*.log
+node_modules/

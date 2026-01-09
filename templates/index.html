@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>YouTube 视频生成器</title>
+  <style>
+    *{margin:0;padding:0;box-sizing:border-box}
+    body{
+      font-family: -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+      background: linear-gradient(135deg,#667eea 0%,#764ba2 100%);
+      min-height:100vh;padding:20px
+    }
+    .container{
+      max-width:900px;margin:0 auto;background:#fff;border-radius:20px;
+      box-shadow:0 20px 60px rgba(0,0,0,.3);padding:40px
+    }
+    h1{text-align:center;color:#667eea;margin-bottom:8px;font-size:2.3em}
+    .subtitle{text-align:center;color:#666;margin-bottom:28px}
+    .section{
+      margin-bottom:22px;padding:22px;background:#f7f8fb;border-radius:16px;
+      transition:.2s ease
+    }
+    .section:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(0,0,0,.08)}
+    .title{font-size:1.2em;color:#764ba2;font-weight:700;margin-bottom:12px;display:flex;gap:10px;align-items:center}
+    label{display:block;margin:10px 0 6px;color:#333;font-weight:600}
+    textarea,input[type="text"],select{
+      width:100%;padding:12px;border:2px solid #ddd;border-radius:10px;font-size:1em
+    }
+    textarea{min-height:120px;resize:vertical}
+    textarea:focus,input:focus,select:focus{outline:none;border-color:#667eea;box-shadow:0 0 0 3px rgba(102,126,234,.12)}
+    .grid{
+      display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px
+    }
+    input[type="file"]{display:none}
+    .file-label{
+      display:block;padding:12px;border:2px dashed #667eea;border-radius:12px;
+      text-align:center;cursor:pointer;color:#667eea;font-weight:700;background:#fff;
+      transition:.2s ease
+    }
+    .file-label:hover{background:#667eea;color:#fff;transform:scale(1.02)}
+    .file-label.has-file{background:#667eea;color:#fff;border-style:solid}
+    .preview img{max-width:100%;border-radius:10px;margin-top:10px;box-shadow:0 4px 10px rgba(0,0,0,.12)}
+    .two-col{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    .preview-box{
+      margin-top:14px;padding:18px;background:#222;border-radius:12px;
+      display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:130px
+    }
+    .line1{color:#fff;font-size:2em;font-weight:800;text-shadow:-3px -3px 0 #000,3px -3px 0 #000,-3px 3px 0 #000,3px 3px 0 #000}
+    .line2{color:#ffd700;font-size:2em;font-weight:800;text-shadow:-3px -3px 0 #000,3px -3px 0 #000,-3px 3px 0 #000,3px 3px 0 #000;margin-top:8px}
+    .row{display:flex;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap}
+    .checkbox{display:flex;align-items:center;gap:10px;margin-top:8px}
+    .checkbox input{transform:scale(1.1)}
+    .hint{color:#666;font-size:.92em;margin-top:6px}
+    .slider{
+      margin-top:10px;padding:14px;background:#fff3cd;border:2px solid #ffc107;border-radius:12px
+    }
+    .slider-row{display:flex;align-items:center;gap:12px;margin-top:10px}
+    input[type="range"]{flex:1}
+    .val{min-width:64px;font-weight:800;color:#667eea}
+    .btn{
+      width:100%;padding:16px;border:none;border-radius:14px;cursor:pointer;
+      background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);color:#fff;font-size:1.2em;font-weight:900;
+      box-shadow:0 6px 18px rgba(102,126,234,.35);transition:.2s ease
+    }
+    .btn:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 10px 24px rgba(102,126,234,.5)}
+    .btn:disabled{opacity:.6;cursor:not-allowed}
+    .progress{display:none;margin-top:18px;text-align:center}
+    .bar{height:26px;background:#e9ecef;border-radius:13px;overflow:hidden;margin-top:12px}
+    .fill{height:100%;width:0%;background:linear-gradient(90deg,#667eea,#764ba2);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;transition:.25s ease}
+    .result{display:none;margin-top:22px;padding:18px;border-radius:14px;border:2px solid #28a745;background:#d4edda;text-align:center}
+    .result.error{border-color:#dc3545;background:#f8d7da}
+    .actions{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+    .link{
+      display:inline-block;padding:12px 22px;border-radius:12px;text-decoration:none;color:#fff;font-weight:900;transition:.2s ease
+    }
+    .dl{background:#007bff}
+    .yt{background:#28a745}
+    .link:hover{transform:scale(1.03)}
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <h1>🎬 YouTube 视频生成器</h1>
+    <div class="subtitle">Intro 5 张图（仅旁白期间） → 淡入主视频 MP4</div>
+
+    <form id="videoForm" enctype="multipart/form-data">
+
+      <div class="section">
+        <div class="title">📝 旁白内容</div>
+        <label for="narration_text">输入旁白文本：</label>
+        <textarea id="narration_text" name="narration_text" required placeholder="在此输入旁白..."></textarea>
+        <div class="hint">会生成旁白音频 + 旁白字幕（只显示在开头图片 intro 期间）。</div>
+      </div>
+
+      <div class="section">
+        <div class="title">🖼️ Intro 幻灯片（5张）</div>
+        <div class="grid">
+          <div class="preview">
+            <input type="file" id="slide_1" name="slide_1" accept="image/*" required>
+            <label class="file-label" for="slide_1">📷 图片 1</label>
+          </div>
+          <div class="preview">
+            <input type="file" id="slide_2" name="slide_2" accept="image/*" required>
+            <label class="file-label" for="slide_2">📷 图片 2</label>
+          </div>
+          <div class="preview">
+            <input type="file" id="slide_3" name="slide_3" accept="image/*" required>
+            <label class="file-label" for="slide_3">📷 图片 3</label>
+          </div>
+          <div class="preview">
+            <input type="file" id="slide_4" name="slide_4" accept="image/*" required>
+            <label class="file-label" for="slide_4">📷 图片 4</label>
+          </div>
+          <div class="preview">
+            <input type="file" id="slide_5" name="slide_5" accept="image/*" required>
+            <label class="file-label" for="slide_5">📷 图片 5</label>
+          </div>
+        </div>
+        <div class="hint">建议：图片尽量高清。系统会自动转成 JPG，避免 ffmpeg 读图失败。</div>
+      </div>
+
+      <div class="section">
+        <div class="title">🎞️ 主视频 MP4（Intro 后播放）</div>
+        <input type="file" id="main_video" name="main_video" accept="video/mp4,video/*" required>
+        <label class="file-label" for="main_video">🎥 选择主视频 MP4</label>
+        <div class="hint">⚠️ 如果你的 MP4 没有音轨也没关系：后端会自动补一条静音音轨，避免 acrossfade 崩溃。</div>
+
+        <div class="slider">
+          <label for="transition_sec">🎚️ 转场时长（秒）</label>
+          <div class="slider-row">
+            <input type="range" id="transition_sec" name="transition_sec" min="0.5" max="5" step="0.5" value="2.0">
+            <span class="val" id="transVal">2.0s</span>
+          </div>
+          <div class="hint">建议 1.5–2.5 秒。太长会显得拖沓，太短会很突兀。</div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="title">🎨 缩略图双行标题（可选）</div>
+        <div class="hint">第一行白字黑边 | 第二行黄字黑边（生成到 thumbnail.jpg 并上传到 YouTube）</div>
+        <div class="two-col">
+          <div>
+            <label for="thumbnail_line1">第一行（白色）：</label>
+            <input type="text" id="thumbnail_line1" name="thumbnail_line1" placeholder="例如：震撼！">
+          </div>
+          <div>
+            <label for="thumbnail_line2">第二行（黄色）：</label>
+            <input type="text" id="thumbnail_line2" name="thumbnail_line2" placeholder="例如：绝对精彩">
+          </div>
+        </div>
+        <div class="preview-box">
+          <div class="line1" id="p1">第一行预览</div>
+          <div class="line2" id="p2">第二行预览</div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="title">📺 YouTube 信息</div>
+
+        <div class="checkbox">
+          <input type="checkbox" id="upload_to_youtube" name="upload_to_youtube" checked>
+          <label for="upload_to_youtube" style="margin:0;">上传到 YouTube（不勾选则仅生成视频）</label>
+        </div>
+
+        <div id="ytFields">
+          <label for="video_title">视频标题：</label>
+          <input type="text" id="video_title" name="video_title" placeholder="输入 YouTube 标题" required>
+
+          <label for="video_description">视频描述：</label>
+          <textarea id="video_description" name="video_description" placeholder="输入 YouTube 描述" required></textarea>
+
+          <label for="privacy_status">隐私设置：</label>
+          <select id="privacy_status" name="privacy_status">
+            <option value="private">私密</option>
+            <option value="unlisted" selected>不公开（有链接可看）</option>
+            <option value="public">公开</option>
+          </select>
+        </div>
+
+        <div class="hint">不上传也没问题：页面会给你下载链接。</div>
+      </div>
+
+      <button class="btn" type="submit" id="submitBtn">🚀 生成视频</button>
+    </form>
+
+    <div class="progress" id="progress">
+      <div id="progressText">正在处理…</div>
+      <div class="bar"><div class="fill" id="fill">0%</div></div>
+    </div>
+
+    <div class="result" id="result">
+      <h2 id="resultTitle"></h2>
+      <p id="resultMsg"></p>
+      <div class="actions">
+        <a class="link dl" id="downloadLink" href="#" style="display:none;">📥 下载视频</a>
+        <a class="link yt" id="ytLink" href="#" target="_blank" style="display:none;">🎬 打开 YouTube</a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Slider label
+    const trans = document.getElementById('transition_sec');
+    const transVal = document.getElementById('transVal');
+    trans.addEventListener('input', () => transVal.textContent = trans.value + 's');
+
+    // Title preview
+    const t1 = document.getElementById('thumbnail_line1');
+    const t2 = document.getElementById('thumbnail_line2');
+    const p1 = document.getElementById('p1');
+    const p2 = document.getElementById('p2');
+    t1.addEventListener('input', () => p1.textContent = t1.value || '第一行预览');
+    t2.addEventListener('input', () => p2.textContent = t2.value || '第二行预览');
+
+    // Upload toggle
+    const uploadChk = document.getElementById('upload_to_youtube');
+    const ytFields = document.getElementById('ytFields');
+    const videoTitle = document.getElementById('video_title');
+    const videoDesc = document.getElementById('video_description');
+
+    uploadChk.addEventListener('change', () => {
+      if (uploadChk.checked) {
+        ytFields.style.display = 'block';
+        videoTitle.required = true;
+        videoDesc.required = true;
+      } else {
+        ytFields.style.display = 'none';
+        videoTitle.required = false;
+        videoDesc.required = false;
+      }
+    });
+
+    // File preview + label
+    document.querySelectorAll('input[type="file"]').forEach(input => {
+      input.addEventListener('change', () => {
+        const label = input.nextElementSibling;
+        if (input.files && input.files[0]) {
+          label.textContent = '✓ ' + input.files[0].name;
+          label.classList.add('has-file');
+
+          // image previews only
+          if (input.accept.includes('image')) {
+            const wrap = label.parentElement;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+              let img = wrap.querySelector('img');
+              if (!img) { img = document.createElement('img'); wrap.appendChild(img); }
+              img.src = e.target.result;
+            };
+            reader.readAsDataURL(input.files[0]);
+          }
+        }
+      });
+    });
+
+    async function safeJson(response) {
+      const ct = response.headers.get('content-type') || '';
+      const text = await response.text();
+
+      if (ct.includes('application/json')) {
+        return JSON.parse(text);
+      }
+
+      // Not JSON: show the first part so you can see the real error page
+      throw new Error(text.slice(0, 200) || 'Non-JSON response');
+    }
+
+    // Submit
+    document.getElementById('videoForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const btn = document.getElementById('submitBtn');
+      const prog = document.getElementById('progress');
+      const fill = document.getElementById('fill');
+      const ptxt = document.getElementById('progressText');
+      const result = document.getElementById('result');
+      const rTitle = document.getElementById('resultTitle');
+      const rMsg = document.getElementById('resultMsg');
+      const dl = document.getElementById('downloadLink');
+      const yt = document.getElementById('ytLink');
+
+      result.style.display = 'none';
+      result.classList.remove('error');
+      dl.style.display = 'none';
+      yt.style.display = 'none';
+
+      btn.disabled = true;
+      prog.style.display = 'block';
+
+      const formData = new FormData(e.target);
+
+      // checkbox normalization (Flask reads strings)
+      formData.set('upload_to_youtube', uploadChk.checked ? 'true' : 'false');
+
+      // progress fake
+      let progress = 0;
+      const timer = setInterval(() => {
+        progress = Math.min(progress + 6, 92);
+        fill.style.width = progress + '%';
+        fill.textContent = progress + '%';
+        if (progress < 30) ptxt.textContent = '生成旁白音频…';
+        else if (progress < 60) ptxt.textContent = '合成 Intro 幻灯片…';
+        else ptxt.textContent = '转场并拼接主视频…';
+      }, 500);
+
+      try {
+        const resp = await fetch('/generate_video', { method: 'POST', body: formData });
+
+        clearInterval(timer);
+        fill.style.width = '100%';
+        fill.textContent = '100%';
+
+        const data = await safeJson(resp);
+
+        if (data.success) {
+          rTitle.textContent = '✅ 成功！';
+          rMsg.textContent = data.message || '完成';
+          dl.href = data.download_url;
+          dl.style.display = 'inline-block';
+
+          if (data.video_url) {
+            yt.href = data.video_url;
+            yt.style.display = 'inline-block';
+          }
+          result.classList.remove('error');
+        } else {
+          result.classList.add('error');
+          rTitle.textContent = '❌ 错误';
+          rMsg.textContent = data.error || '发生未知错误';
+        }
+
+        result.style.display = 'block';
+        prog.style.display = 'none';
+
+      } catch (err) {
+        clearInterval(timer);
+        result.classList.add('error');
+        rTitle.textContent = '❌ 请求失败';
+        rMsg.textContent = String(err.message || err);
+        result.style.display = 'block';
+        prog.style.display = 'none';
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
